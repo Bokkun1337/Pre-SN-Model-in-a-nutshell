@@ -1,0 +1,87 @@
+# Shared parity-oriented config for C++ v5
+#
+# This file is the closest C++ v5 translation of the current Colab-side
+# PARAMS_OVERRIDE / Y0_OVERRIDE settings.
+#
+# Important limitations of the current C++ v5 runner:
+# - It still initializes from T_core / T_burn + composition, not rho/R init.
+# - dynamic_raw_T_stop and bounce events are not implemented.
+# - dynamic_T_stop cannot be disabled with None, so use a very large value.
+# - sample_tail_* and IVP-method-specific options do not exist in C++ v5.
+
+&params
+eos_table_path = "data/mesa_eos_tables_v1.npz"
+weak_table_path = "data/mesa_weak_minimal_v1.npz"
+reaclib_path = "data/reaclib_approx21_minimal_v1.npz"
+
+M_core = 3.3813e33
+M_burn = 1.989e33
+M_env = 4.1769e34
+
+solver_mode = "dynamic_switch"
+dynamic_velocity_init = "inherit"
+
+qs_rtol = 5.0e-7
+dyn_rtol = 5.0e-7
+
+enable_event_refine = true
+qs_refine_window = 2.0e4
+qs_refine_max_step = 60.0
+dyn_refine_window = 2.0e2
+dyn_refine_max_step = 0.05
+
+enable_timescale_event = false
+enable_quasistatic_event = true
+tau_R_to_tau_dyn_trigger = 5.0
+
+enable_gamma1_event = true
+gamma1_floor = 1.351
+
+enable_ye_timescale_event = true
+tau_ye_to_tau_dyn_trigger = 1.0
+
+enable_fuel_finish_event = false
+enable_ceiling_event = false
+
+T_ceiling = 6.5e9
+T_clip_max = 1.2e10
+virial_alpha_core = 0.22
+virial_alpha_burn = 0.2
+
+dynamic_switch_tauR_ratio = 3.0e2
+dynamic_switch_chi_hse = 0.6
+dynamic_switch_gamma1 = 1.356
+
+dynamic_rho_stop = 1.0e12
+dynamic_T_stop = 1.0e99
+dynamic_v_stop = 3.0e9
+dynamic_max_step = 0.2
+
+diag_tail_drop_points = 0
+
+eps_pair_ref = 1.5e11
+eps_photo_ref = 9.5e8
+eps_plasma_ref = 6.0e9
+/
+
+&y0
+T_core = 2.2e9
+Xsi_core = 0.43
+Xfe_core = 0.00
+Xco_core = 0.00
+Xni_core = 0.00
+
+T_burn = 1.6e9
+Xsi_burn = 0.20
+Xfe_burn = 0.00
+Xco_burn = 0.00
+Xni_burn = 0.00
+/
+
+&run
+t_start_days = 0.0
+t_end_days = 100.0
+dt_internal = 300.0
+output_points = 3000
+csv_path = "outputs/v5_cpp_parity.csv"
+/
