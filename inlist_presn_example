@@ -1,0 +1,71 @@
+# Shared inlist-style config for the Python and C++ extended toy model.
+# Edit only the quantities you want to override; everything else stays default.
+
+&params
+T_ref = 3.0e9
+tau_core_ref = 2.0e6
+tau_burn_ref = 3.0e6
+
+# Thermal neutrinos
+eps_pair_ref = 1.4e10
+eps_photo_ref = 2.5e8
+eps_plasma_ref = 8.0e8
+pair_factor_core = 1.0
+pair_factor_burn = 0.08
+photo_factor_core = 1.0
+photo_factor_burn = 0.08
+plasma_factor_core = 1.0
+plasma_factor_burn = 0.08
+n_pair = 9.0
+n_photo = 8.0
+n_plasma = 4.0
+photo_eta_suppress = 0.35
+plasma_eta_turnon = 0.35
+nu_factor_burn = 0.08
+
+# Weak processes
+ec_factor_burn = 0.15
+lambda_ec_ref = 8.0e-8
+lambda_beta_ref = 2.0e-8
+beta_factor_core = 1.0
+beta_factor_burn = 0.25
+eta_ec_center = 2.0
+eta_ec_width = 0.8
+eta_beta_center = 2.0
+eta_beta_width = 0.8
+
+# Finish logic
+Xsi_finish = 0.05
+enable_xsi_stop = true
+enable_temperature_stop = true
+enable_tau_nu_stop = true
+tau_nu_to_tau_dyn_trigger = 10.0
+enable_tau_R_stop = true
+tau_R_to_tau_dyn_trigger = 5.0
+/
+
+&y0
+T_core = 2.90e9
+Xsi_core = 0.85
+Xige_core = 0.10
+Ye_core = 0.490
+T_burn = 2.10e9
+Xsi_burn = 0.35
+Xige_burn = 0.45
+Ye_burn = 0.495
+/
+
+&run
+t_start_days = 0.0
+t_end_days = 10.0
+output_points = 1800
+max_step = 3600.0
+dt_internal = 10.0
+csv_path = "outputs/presn_three_zone_extended_cpp.csv"
+/
+
+&plot
+show = false
+figure_path = "outputs/presn_three_zone_extended_python.png"
+result_path = "outputs/presn_three_zone_extended_python_result.txt"
+/

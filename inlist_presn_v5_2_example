@@ -1,0 +1,38 @@
+# Shared inlist-style config for run_three_zone_presn_neutrino_v5_2.py
+
+&params
+solver_mode = "quasi_static"
+T_ceiling = 5.5e9
+dynamic_switch_tauR_ratio = 1.0e3
+enable_gamma1_event = true
+eos_table_path = "data/mesa_eos_tables_v1.npz"
+weak_table_path = "data/mesa_weak_minimal_v1.npz"
+reaclib_path = "data/reaclib_approx21_minimal_v1.npz"
+/
+
+&y0
+rho_core_init = 1.42234077043583e7
+s_core_init = 1.7714618043003562e8
+Ye_core_init = 0.4996850649350649
+Xsi_core = 0.85
+Xfe_core = 0.005
+Xco_core = 0.015
+Xni_core = 0.080
+rho_burn_init = 4.172273315233487e6
+s_burn_init = 2.2150825334110582e8
+Ye_burn_init = 0.4968506493506494
+Xsi_burn = 0.35
+Xfe_burn = 0.05
+Xco_burn = 0.15
+Xni_burn = 0.25
+/
+
+&run
+module_path = "three_zone_presn_neutrino_v5_2.py"
+/
+
+&plot
+show = false
+figure_path = "outputs/three_zone_presn_neutrino_v5_2_summary.png"
+result_path = "outputs/three_zone_presn_neutrino_v5_2_result.txt"
+/
