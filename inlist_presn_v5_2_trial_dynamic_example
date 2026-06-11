@@ -1,0 +1,34 @@
+# Trial inlist for a non-cooling v5.2 dashboard run
+
+&params
+solver_mode = "dynamic_from_start"
+dynamic_velocity_init = "zero"
+dynamic_v_stop = 1.0e99
+dynamic_rho_stop = 1.0e10
+dynamic_T_stop = 8.0e9
+enable_bounce_event = false
+/
+
+&y0
+rho_core_init = 1.8e7
+s_core_init = 1.65e8
+Ye_core_init = 0.4994
+Xsi_core = 0.85
+Xfe_core = 0.005
+Xco_core = 0.015
+Xni_core = 0.080
+rho_burn_init = 5.0e6
+s_burn_init = 2.05e8
+Ye_burn_init = 0.4965
+Xsi_burn = 0.35
+Xfe_burn = 0.05
+Xco_burn = 0.15
+Xni_burn = 0.25
+/
+
+&run
+t_end_days = 0.01
+dt_internal = 1.0e-4
+output_points = 2000
+csv_path = "outputs/v5_2_trial_dynamic.csv"
+/

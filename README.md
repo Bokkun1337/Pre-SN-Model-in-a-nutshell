@@ -21,6 +21,10 @@ Pre-supernova silicon burning を簡略化した 3-zone toy model の作業用�
 - `three_zone_presn_neutrino_v5.cpp`
   - `v5` の C++ ランナー
   - `quasi_static / dynamic_from_start / dynamic_switch` を C++ で実行
+- `three_zone_presn_neutrino_v5_2_cpp`
+  - `v5_2` の C++ ランナー
+  - 実装は `include/presn_v5_2/` と `src/presn_v5_2/` に分割
+  - `rho / s / Ye` ベースの状態と EOS 逆解を C++ 側で実行
 - `presn_three_zone_extended.cpp`
   - `presn_three_zone_extended.py` の standalone C++ 移植版
 
@@ -33,6 +37,7 @@ Pre-supernova silicon burning を簡略化した 3-zone toy model の作業用�
 - MESA 由来 EOS / weak tables / ReacLib 簡約資産の利用
 - Python 実装に加えて、依存の少ない C++ 実装を同梱
 - `v5` 相当の C++ 実行器では EOS / weak / route 資産を C++ から直接読む
+- `v5_2` C++ 実行器では CSV 出力から multi-panel 診断図を一括生成可能
 
 実行でできる CSV / 図 / 結果テキストは、デフォルトでは `outputs/` に保存されます。
 
@@ -68,9 +73,13 @@ Pre-supernova silicon burning を簡略化した 3-zone toy model の作業用�
 ├── inlist_presn_example
 ├── inlist_presn_v5_example
 ├── inlist_presn_v5_2_example
+├── inlist_presn_v5_2_trial_dynamic_example
 ├── presn_three_zone_extended.py
 ├── presn_three_zone_extended.cpp
 ├── three_zone_presn_neutrino_v5.cpp
+├── include/presn_v5_2/
+├── src/presn_v5_2/
+├── analyze_presn_v5_2_csv.py
 ├── analyze_presn_cpp.py
 ├── export_cpp_assets.py
 ├── run_three_zone_presn_neutrino_v5.py
@@ -115,9 +124,43 @@ Pre-supernova silicon burning を簡略化した 3-zone toy model の作業用�
 
 ## Quick Start
 
-### Shared parameter config
+このリポジトリを初めて触る場合は、まず `v5_2` の C++ ランナーを使うのが一番わかりやすいです。  
+理由は次の通りです。
 
-`extended` と `v5 runner` は、MESA の inlist に近い section ベースの設定ファイルを読めます。
+- `rho / s / Ye` ベースの状態変数で動く
+- EOS 逆解を C++ 側で持っている
+- CSV を広めに吐くので、あとから診断図だけ作り直しやすい
+- 依存は `clang++` と Python の `numpy / matplotlib` 程度で済む
+
+### 1. まず用意するもの
+
+- C++17 が通る `clang++` または `g++`
+- Python 3
+- `numpy`
+- `scipy`
+- `matplotlib`
+
+ローカルの最小セットアップ:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+### 2. 設定ファイルの考え方
+
+このリポジトリの主要ランナーは、MESA の inlist に近い section ベース設定を読みます。
+
+- `&params`
+  - 物理パラメータ、停止条件、solver mode
+- `&y0`
+  - 初期条件
+- `&run`
+  - 実行時間、内部刻み、CSV 出力先
+- `&plot`
+  - Python runner 側の図と summary 出力先
+
+代表的な設定ファイル:
 
 - `inlist_presn_example`
   - `presn_three_zone_extended.py`
@@ -126,74 +169,164 @@ Pre-supernova silicon burning を簡略化した 3-zone toy model の作業用�
 - `inlist_presn_v5_example`
   - `run_three_zone_presn_neutrino_v5.py`
   - `three_zone_presn_neutrino_v5.cpp`
-
-基本形:
-
-```text
-&params
-tau_core_ref = 2.5e6
-solver_mode = "quasi_static"
-Xsi_finish = 0.05
-enable_tau_nu_stop = true
-tau_nu_to_tau_dyn_trigger = 10.0
-/
-
-&y0
-T_core = 3.05e9
-/
-
-&run
-csv_path = "outputs/case1_cpp.csv"
-module_path = "three_zone_presn_neutrino_v5.py"
-/
-
-&plot
-show = false
-figure_path = "outputs/case1.png"
-result_path = "outputs/case1.txt"
-/
-```
+- `inlist_presn_v5_2_example`
+  - `three_zone_presn_neutrino_v5_2_cpp`
+- `inlist_presn_v5_2_trial_dynamic_example`
+  - 終盤で冷却ランになりにくい、試行用の `dynamic_from_start` 設定
 
 CLI からは `--set section.key=value` で 1 個ずつ上書きできます。
 
-## Quick Start: Python
-
-### Local setup
+例:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install numpy scipy matplotlib
+./three_zone_presn_neutrino_v5_2_cpp \
+  --config inlist_presn_v5_2_example \
+  --set params.solver_mode=dynamic_from_start \
+  --set run.csv_path=outputs/my_case.csv
 ```
 
-### A. Extended Python model
+## Quick Start: Recommended `v5_2` C++
 
-そのまま実行:
+### 1. ビルド
 
 ```bash
-.venv/bin/python presn_three_zone_extended.py --config inlist_presn_example --no-show
+make three_zone_presn_neutrino_v5_2_cpp
 ```
 
-一部だけ変える:
+この実行器のソースは次に分かれています。
+
+- `include/presn_v5_2/presn.hpp`
+  - 共通 struct と関数宣言
+- `src/presn_v5_2/config.cpp`
+  - inlist / CLI override 読み込み
+- `src/presn_v5_2/resources.cpp`
+  - EOS / weak / ReacLib 資産読み込み
+- `src/presn_v5_2/model.cpp`
+  - 状態展開、microphysics、rhs、event 判定、branch integration
+- `src/presn_v5_2/io.cpp`
+  - 広い診断列を持つ CSV 出力
+- `src/presn_v5_2/main.cpp`
+  - 実行エントリポイント
+
+### 2. まずは標準設定で回す
 
 ```bash
-.venv/bin/python presn_three_zone_extended.py \
-  --config inlist_presn_example \
-  --set params.tau_core_ref=2.3e6 \
-  --set y0.T_core=3.05e9 \
-  --set plot.figure_path=python_case.png \
-  --set plot.result_path=python_case.txt \
-  --no-show
+./three_zone_presn_neutrino_v5_2_cpp --config inlist_presn_v5_2_example
 ```
 
-### B. `v5` Python runner
+出力:
 
-`three_zone_presn_neutrino_v5.py` 本体はそのままにして、共有 inlist を読む runner から起動します。
+- `outputs/three_zone_presn_neutrino_v5_2_cpp.csv`
+- 標準出力 summary
+
+### 3. 短い quick check
+
+まずビルド確認だけしたいときはこれで十分です。
+
+```bash
+./three_zone_presn_neutrino_v5_2_cpp \
+  --config inlist_presn_v5_2_example \
+  --set run.t_end_days=0.001 \
+  --set run.dt_internal=10 \
+  --set run.output_points=50 \
+  --set run.csv_path=outputs/v5_2_cpp_quick.csv
+```
+
+### 4. 冷却ランを避けた試行ラン
+
+終盤の `t_fin - t` 診断を見たい場合は、こちらの trial inlist を使うのを推奨します。
+
+```bash
+make run_v5_2_trial
+```
+
+これは中で
+
+```bash
+./three_zone_presn_neutrino_v5_2_cpp --config inlist_presn_v5_2_trial_dynamic_example
+```
+
+を呼びます。
+
+この設定の意図:
+
+- `solver_mode = "dynamic_from_start"`
+- `dynamic_velocity_init = "zero"`
+- `dynamic_v_stop = 1e99`
+  - 速度停止で即終了しないようにする
+- core / burn の `rho` と `s` を少し collapse 側に寄せる
+- `dt_internal = 1e-4`
+  - 終盤の `t_fin - t` 対数軸を細かく取る
+
+出力:
+
+- `outputs/v5_2_trial_dynamic.csv`
+
+### 5. CSV から診断図を作る
+
+```bash
+.venv/bin/python analyze_presn_v5_2_csv.py --csv outputs/v5_2_trial_dynamic.csv
+```
+
+生成物:
+
+- `outputs/v5_2_trial_dynamic_group1.png`
+- `outputs/v5_2_trial_dynamic_group2.png`
+- `outputs/v5_2_trial_dynamic_summary.txt`
+
+`group1` は `t_fin - t` を横軸にした時系列診断です。
+
+- Temperature
+- Density
+- Electron Fraction
+- Core Composition
+- Burn Composition
+- Luminosity
+- Number Luminosity
+- Mean Energy
+- Core Timescales
+- Stability Proxies
+- Acceleration
+- Radius
+
+`group2` は比較図です。
+
+- `rho-T` track
+  - `log10 rho_c` と `log10 T_c`
+  - デフォルト軸範囲は `3.5 <= log10 rho_c <= 15.0`
+  - `8.5 <= log10 T_c <= 11.5`
+- Entropy-Time
+  - `s/k_B` per baryon
+
+必要なら `rho-T` パネルのレンジは CLI で変えられます。
+
+```bash
+.venv/bin/python analyze_presn_v5_2_csv.py \
+  --csv outputs/v5_2_trial_dynamic.csv \
+  --rho-log-min 4.0 \
+  --rho-log-max 14.5 \
+  --temp-log-min 8.7 \
+  --temp-log-max 11.3
+```
+
+### 6. 便利な make ターゲット
+
+```bash
+make three_zone_presn_neutrino_v5_2_cpp
+make run_v5_2_cpp
+make run_v5_2_trial
+make analyze_v5_2_csv
+```
+
+## Quick Start: Other Runners
+
+### A. Python `v5` runner
 
 ```bash
 .venv/bin/python run_three_zone_presn_neutrino_v5.py --config inlist_presn_v5_example
 ```
 
-一部だけ変える:
+例:
 
 ```bash
 .venv/bin/python run_three_zone_presn_neutrino_v5.py \
@@ -204,32 +337,14 @@ python3 -m venv .venv
   --set plot.result_path=outputs/v5_dynamic_switch.txt
 ```
 
-この runner は:
-
-- `params` と `y0` を inlist / CLI override で更新
-- `eos_table_path`, `weak_table_path`, `reaclib_path` を自動で見つけ直す
-- テキスト summary と図を保存
-
-簡易コマンド:
-
-```bash
-make run_py
-make run_v5
-```
-
-## Quick Start: C++
-
-### A. Build and run the `v5` C++ runner
-
-まずは C++ メインで `v5` 相当の solver を回すのを推奨します。
-現在の C++ `v5` runner は fixed-step `RK4` を標準 solver として使うので、`sundials` や `MPI` は不要です。
+### B. C++ `v5` runner
 
 ```bash
 make three_zone_presn_neutrino_v5_cpp
 ./three_zone_presn_neutrino_v5_cpp --config inlist_presn_v5_example
 ```
 
-短い quick check:
+短い確認:
 
 ```bash
 ./three_zone_presn_neutrino_v5_cpp \
@@ -240,19 +355,7 @@ make three_zone_presn_neutrino_v5_cpp
   --set run.csv_path=outputs/v5_cpp_quick.csv
 ```
 
-`dynamic_from_start` の quick check:
-
-```bash
-./three_zone_presn_neutrino_v5_cpp \
-  --config inlist_presn_v5_example \
-  --set params.solver_mode=dynamic_from_start \
-  --set params.dynamic_velocity_init=zero \
-  --set run.t_end_days=0.001 \
-  --set run.dt_internal=0.1 \
-  --set run.csv_path=outputs/v5_cpp_dynamic_start_quick.csv
-```
-
-`dynamic_switch` の quick check:
+`dynamic_switch` 例:
 
 ```bash
 ./three_zone_presn_neutrino_v5_cpp \
@@ -264,48 +367,14 @@ make three_zone_presn_neutrino_v5_cpp
   --set run.csv_path=outputs/v5_cpp_dynamic_switch_quick.csv
 ```
 
-`gnuplot` で live plot を出したい場合:
-
-```bash
-./three_zone_presn_neutrino_v5_cpp \
-  --config inlist_presn_v5_example \
-  --set run.live_plot=true \
-  --set run.live_plot_every=5 \
-  --set run.live_plot_data_path=outputs/v5_cpp_live.dat
-```
-
-この live plot は現状 `gnuplot` backend のみ対応です。`gnuplot` が `PATH` にあれば 2x2 パネルで
-
-- `T(t)`
-- `rho(t)`
-- `Ye(t)`
-- `rho-T track`
-
-を逐次更新します。`gnuplot` が無い環境でも `live_plot_data_path` には追跡データを書き出すので、あとから確認できます。
-
-この C++ runner は、`inlist_presn_v5_example` に `npz` パスが書かれていても、自動で
-
-- `mesa_eos_core_table.csv`
-- `mesa_eos_burn_table.csv`
-- `mesa_weak_minimal_v1_cpp.txt`
-- `reaclib_approx21_minimal_v1_cpp.csv`
-
-へ寄せて読みます。
-
-簡易コマンド:
-
-```bash
-make run_v5_cpp
-```
-
-### B. Build and run the standalone extended C++ model
+### C. Standalone extended C++ model
 
 ```bash
 make presn_three_zone_extended_cpp
 ./presn_three_zone_extended_cpp --config inlist_presn_example
 ```
 
-一部だけ変える:
+例:
 
 ```bash
 ./presn_three_zone_extended_cpp \
@@ -315,75 +384,10 @@ make presn_three_zone_extended_cpp
   --set run.csv_path=outputs/case1_cpp.csv
 ```
 
-thermal neutrino channel を個別に触る例:
-
-```bash
-./presn_three_zone_extended_cpp \
-  --config inlist_presn_example \
-  --set params.eps_pair_ref=1.5e11 \
-  --set params.eps_photo_ref=9.5e8 \
-  --set params.eps_plasma_ref=6.0e9 \
-  --set params.pair_factor_burn=0.12 \
-  --set params.photo_factor_burn=0.06 \
-  --set params.plasma_factor_burn=0.20 \
-  --set run.csv_path=outputs/thermal_scan_cpp.csv
-```
-
-旧来の位置引数でも実行できます:
-
-```bash
-./presn_three_zone_extended_cpp 10 1800 outputs/presn_three_zone_extended_cpp.csv
-```
-
-### C. Analyze the extended C++ output with Python
-
-既に CSV がある場合:
-
-```bash
-.venv/bin/python analyze_presn_cpp.py --config inlist_presn_example
-```
-
-C++ 実行から一気にやる場合:
+解析:
 
 ```bash
 .venv/bin/python analyze_presn_cpp.py --run-cpp --config inlist_presn_example
-```
-
-一部だけ変える:
-
-```bash
-.venv/bin/python analyze_presn_cpp.py \
-  --run-cpp \
-  --config inlist_presn_example \
-  --set run.csv_path=cpp_case_cfg.csv
-```
-
-生成物:
-
-- `<csv basename>_result.txt`
-- `<csv basename>_summary.png`
-
-`extended` の Python / C++ 版はどちらも、
-
-- `Xsi_finish`
-- `T_ceiling`
-- `rho_stop`
-- `tau_nu_to_tau_dyn_trigger`
-- `tau_R_to_tau_dyn_trigger`
-- `tau_ye_to_tau_dyn_trigger`
-
-を使った停止条件を持ち、`Toward t_fin` の図も出します。C++ 側はさらに
-
-- pair / photo / plasma thermal neutrinos
-- electron capture
-- beta decay
-
-のチャンネル別 luminosity を CSV と解析図に出します。
-
-簡易コマンド:
-
-```bash
-make analyze_cpp
 ```
 
 ## Quick Start: Colab
